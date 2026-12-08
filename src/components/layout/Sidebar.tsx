@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
-import { Archive, Bell, BriefcaseBusiness, FolderKanban, LogOut, UserPlus, Users } from "lucide-react";
+import { Archive, Bell, BriefcaseBusiness, FileBarChart, FolderKanban, LogOut, UserPlus, Users } from "lucide-react";
 import { api } from "@convex/_generated/api";
 import { RUTAS } from "@/lib/constants";
 import { iniciales } from "@/lib/format";
@@ -40,6 +40,8 @@ export function Sidebar({ casosActivos }: { casosActivos: number }) {
   const enCartera = pathname?.startsWith("/agente/cartera") ?? false;
   // REC-164 · "Contactos" son prospectos: ni damnificados ni cartera. Raíz propia.
   const enContactos = pathname?.startsWith("/agente/contactos") ?? false;
+  // REC-165 · "Reporte mensual": raíz propia, lista + página de cada mes.
+  const enReporte = pathname?.startsWith("/agente/reporte-mensual") ?? false;
 
   // El contador vive acá, y no en el header de la lista de casos, porque el sidebar
   // es lo único GLOBAL del shell del agente: así se ve mientras trabaja en una ficha,
@@ -125,6 +127,12 @@ export function Sidebar({ casosActivos }: { casosActivos: number }) {
           active={enContactos}
           // Sin `count`: los pendientes se ven filtrando en la propia pantalla, y
           // una query más en el shell para un número que nadie pidió no paga.
+        />
+        <NavItem
+          href={RUTAS.agente.reporteMensual}
+          icon={<FileBarChart size={18} strokeWidth={1.5} />}
+          label="Reporte mensual"
+          active={enReporte}
         />
         <NavItem
           href={RUTAS.agente.novedades}

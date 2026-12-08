@@ -115,3 +115,55 @@ export function iniciales(nombre: string): string {
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
 }
+
+// ── REC-165 · Reporte mensual: montos, porcentajes y puntos ────────────────
+
+const FMT_MONTO = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const FMT_ENTERO = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+const FMT_DOS = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Guion largo para "sin dato" (`null`). Distinto de "0". */
+export const SIN_DATO = "—";
+
+/**
+ * Centavos → "$ 12.280.429,00" / "US$ 8.302,00". `null` → "—" (sin dato).
+ * Los negativos llevan el signo adelante: "−$ 5.960,00".
+ */
+export function formatMonto(centavos: number | null, moneda: "ARS" | "USD" = "ARS"): string {
+  if (centavos === null) return SIN_DATO;
+  const signo = centavos < 0 ? "−" : "";
+  const simbolo = moneda === "USD" ? "US$" : "$";
+  return `${signo}${simbolo} ${FMT_MONTO.format(Math.abs(centavos) / 100)}`;
+}
+
+/** Cantidad entera con separador de miles. `null` → "—". */
+export function formatCantidad(n: number | null): string {
+  return n === null ? SIN_DATO : FMT_ENTERO.format(n);
+}
+
+/** 3.08 → "3,08%". `null` → "—". */
+export function formatPorcentaje(n: number | null): string {
+  return n === null ? SIN_DATO : `${FMT_DOS.format(n)}%`;
+}
+
+/** −0.31 → "−0,31 pp" (puntos porcentuales). `null` → "—". */
+export function formatPuntos(n: number | null): string {
+  if (n === null) return SIN_DATO;
+  return `${n < 0 ? "−" : n > 0 ? "+" : ""}${FMT_DOS.format(Math.abs(n))} pp`;
+}
+
+/**
+ * Texto que escribe el agente al corregir una celda → número, o `null` si lo
+ * dejó vacío o con "-". Acepta formato argentino ("12.280.429,50") y también
+ * punto decimal sin miles ("8302.5"). `undefined` = no se entiende.
+ */
+export function parsearNumeroAR(texto: string): number | null | undefined {
+  const t = texto.trim().replace(/^(US\$|UD\$|\$)/i, "").replace(/%$/, "").replace(/−/g, "-").trim();
+  if (t === "" || t === "-" || t === "—") return null;
+  let normal: string;
+  if (t.includes(",")) normal = t.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) normal = t.replace(/\./g, "");
+  else normal = t;
+  if (!/^-?\d+(\.\d+)?$/.test(normal)) return undefined;
+  return Number(normal);
+}

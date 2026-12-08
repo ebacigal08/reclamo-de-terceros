@@ -19,3 +19,7 @@ export { EmptyState } from "./EmptyState";
 export { Skeleton } from "./Skeleton";
 export { SectionCard } from "./SectionCard";
 export { DataRow } from "./DataRow";
+export { Tendencia } from "./Tendencia";
+export { Indicador } from "./Indicador";
+export { TablaGrilla } from "./TablaGrilla";
+export type { Columna, FilaGrilla } from "./TablaGrilla";

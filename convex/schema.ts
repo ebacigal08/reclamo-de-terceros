@@ -3,6 +3,7 @@ import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { tipoDocumentoValidator } from "./tiposDocumento";
 import { tipoSiniestroValidator } from "./tiposSiniestro";
+import { borradorValidator, publicadoValidator } from "./reporteMensualModelo";
 
 /**
  * Esquema de la base de datos — Amparo CRM (MVP).
@@ -924,4 +925,17 @@ export default defineSchema({
     // COMPLETA: en una corrida interrumpida no es un número definitivo.
     noVinieron: v.optional(v.number()),
   }).index("by_modo", ["modo"]),
+
+  // REC-165 · Reporte mensual: una fila por mes ("AAAA-MM"). Datos financieros
+  // internos (sueldos con nombre, inversiones): SÓLO agente. El borrador y el
+  // publicado conviven por separado —subir un PDF nuevo nunca toca el
+  // publicado— y `secuencia` es monótona y nunca se reinicia: de ella salen
+  // `intento` y `revision` (ver `reporteMensualModelo.ts`). La fila no se borra
+  // nunca, para que la secuencia no vuelva a empezar.
+  reportesMensuales: defineTable({
+    mes: v.string(),
+    secuencia: v.number(),
+    publicado: v.optional(publicadoValidator),
+    borrador: v.optional(borradorValidator),
+  }).index("by_mes", ["mes"]),
 });
