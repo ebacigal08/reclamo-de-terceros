@@ -210,6 +210,9 @@ export const RUTAS = {
     // REC-164 · Prospectos a contactar, importados del Excel de los
     // productores. Otra raíz más: no es prefijo de `clientes` ni de `cartera`.
     contactos: "/agente/contactos",
+    // REC-165 · Reporte mensual (el PDF "Resumen Mensual BEPS"). Raíz propia.
+    reporteMensual: "/agente/reporte-mensual",
+    reporteMes: (mes: string) => `/agente/reporte-mensual/${mes}`,
   },
   damnificado: {
     onboarding: "/damnificado/onboarding",

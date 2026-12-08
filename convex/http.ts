@@ -72,6 +72,75 @@ const resendWebhook = httpAction(async (ctx, request) => {
 
 http.route({ path: "/resend-webhook", method: "POST", handler: resendWebhook });
 
+/**
+ * REC-165 · Descarga AUTENTICADA del PDF original del reporte mensual (M1 de la
+ * auditoría). Reemplaza a `ctx.storage.getUrl`, cuya URL se puede abrir sin
+ * sesión: acá cada descarga vuelve a autenticar.
+ *
+ *   GET /reporte-mensual/original?mes=AAAA-MM&cual=publicado|borrador
+ *   Authorization: Bearer <token de Convex Auth>
+ *
+ * - La identidad viaja en el bearer y Convex la propaga a la `runQuery`;
+ *   `archivoParaDescarga` decide 401 / 403 / 404 / 200.
+ * - El archivo se resuelve DESDE LA FILA DEL MES: no hay ningún parámetro que
+ *   acepte un id de storage.
+ * - Un token inválido o vencido hace fallar la verificación antes del handler o
+ *   dentro de la query: los dos casos terminan en 401.
+ * - CORS sólo para el origen del front (`SITE_URL`), y nunca en caché.
+ */
+function corsHeaders(request: Request): Record<string, string> {
+  const origen = request.headers.get("Origin");
+  const permitido = process.env.SITE_URL?.replace(/\/$/, "");
+  const h: Record<string, string> = { Vary: "Origin" };
+  if (origen && permitido && origen === permitido) {
+    h["Access-Control-Allow-Origin"] = origen;
+    h["Access-Control-Allow-Headers"] = "Authorization";
+    h["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+    h["Access-Control-Expose-Headers"] = "Content-Disposition";
+    h["Access-Control-Max-Age"] = "600";
+  }
+  return h;
+}
+
+const descargarOriginalReporte = httpAction(async (ctx, request) => {
+  const cors = corsHeaders(request);
+  const sinCuerpo = (status: number) =>
+    new Response(null, { status, headers: { ...cors, "Cache-Control": "no-store" } });
+
+  const url = new URL(request.url);
+  const mes = url.searchParams.get("mes") ?? "";
+  const cual = url.searchParams.get("cual") ?? "publicado";
+  if (cual !== "publicado" && cual !== "borrador") return sinCuerpo(400);
+
+  let r;
+  try {
+    r = await ctx.runQuery(internal.reporteMensual.archivoParaDescarga, { mes, cual });
+  } catch {
+    // Token inválido o vencido: Convex rechaza la identidad al usarla.
+    return sinCuerpo(401);
+  }
+  if (r.estado !== 200) return sinCuerpo(r.estado);
+
+  const blob = await ctx.storage.get(r.archivoId);
+  if (!blob) return sinCuerpo(404);
+  return new Response(blob, {
+    status: 200,
+    headers: {
+      ...cors,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="Resumen-${r.mes}${cual === "borrador" ? "-borrador" : ""}.pdf"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+});
+
+const preflightReporte = httpAction(async (_ctx, request) => {
+  return new Response(null, { status: 204, headers: corsHeaders(request) });
+});
+
+http.route({ path: "/reporte-mensual/original", method: "GET", handler: descargarOriginalReporte });
+http.route({ path: "/reporte-mensual/original", method: "OPTIONS", handler: preflightReporte });
+
 /** Rutas de Convex Auth (callbacks de login, etc.). */
 auth.addHttpRoutes(http);
 
